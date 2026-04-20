@@ -1,11 +1,12 @@
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.addons.mega_text;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.Extensions;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Modding;
-using MegaCrit.Sts2.Core.Nodes;
-using MegaCrit.Sts2.Core.Nodes.CommonUi;
-using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Modifiers;
 using MegaCrit.Sts2.Core.Nodes.Screens.CustomRun;
 using MegaCrit.Sts2.Core.Nodes.Screens.MainMenu;
 using MegaCrit.Sts2.Core.Random;
@@ -41,20 +42,52 @@ public partial class MainFile : Node
     public static class RandomizeCustomPatch
     {
         private static NCustomRunScreen? _customRunScreen;
-        private static void UntickAllModifiers(Godot.Collections.Array<Node> modifierTickboxes)
+
+        private static List<ModifierModel> RollModifiers()
         {
-            foreach (Node node in modifierTickboxes)
+            Rng rng = Rng.Chaotic;
+            List<ModifierModel> modifierModelList = new List<ModifierModel>();
+            List<ModifierModel> items = ModelDb.GoodModifiers.ToList<ModifierModel>().StableShuffle<ModifierModel>(rng);
+            for (int index = 0; index < 2; ++index)
             {
-                NRunModifierTickbox modifierTickbox = (NRunModifierTickbox) node;
-                modifierTickbox.IsTicked = false;
+                ModifierModel canonicalModifier = rng.NextItem<ModifierModel>((IEnumerable<ModifierModel>) items);
+                ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() : throw new InvalidOperationException("There were not enough good modifiers to fill the daily!");
+                if (modifierModel1 is CharacterCards characterCards)
+                {
+                    characterCards.CharacterModel = rng.NextItem<CharacterModel>(ModelDb.AllCharacters).Id;
+                }
+                modifierModelList.Add(modifierModel1);
+                items.Remove(canonicalModifier);
+                IReadOnlySet<ModifierModel> readOnlySet = ModelDb.MutuallyExclusiveModifiers.FirstOrDefault<IReadOnlySet<ModifierModel>>((Func<IReadOnlySet<ModifierModel>, bool>) (s => s.Contains(canonicalModifier)));
+                if (readOnlySet != null)
+                {
+                    foreach (ModifierModel modifierModel2 in (IEnumerable<ModifierModel>) readOnlySet)
+                        items.Remove(modifierModel2);
+                }
             }
+            modifierModelList.Add(rng.NextItem<ModifierModel>((IEnumerable<ModifierModel>) ModelDb.BadModifiers).ToMutable());
+            return modifierModelList;
         }
 
-        private static void TickOnRandomModifier(Rng rng, Godot.Collections.Array<Node> modifierTickboxes)
+        private static void TickOnRandomModifiers(Godot.Collections.Array<Node> modifierTickboxes)
         {
-            int i = rng.NextInt(0, modifierTickboxes.Count - 1);
-            NRunModifierTickbox modifierTickbox = (NRunModifierTickbox) modifierTickboxes[i];
-            modifierTickbox.IsTicked = true;
+            List<ModifierModel> randomModifiers = RollModifiers();
+            foreach (Node node in modifierTickboxes)
+            {
+                NRunModifierTickbox runModifierTickbox = (NRunModifierTickbox)node;
+                Logger.Info(runModifierTickbox.Modifier == null ? "null modifier" :
+                    runModifierTickbox.Modifier.Title.GetRawText());
+                bool isTicked = false;
+                foreach (ModifierModel modifierModel in randomModifiers)
+                {
+                    if (modifierModel.IsEquivalent(runModifierTickbox.Modifier))
+                    {
+                        isTicked = true;
+                        break;
+                    }
+                }
+                runModifierTickbox.IsTicked = isTicked;
+            }
         }
 
         [HarmonyPostfix]
@@ -69,13 +102,8 @@ public partial class MainFile : Node
             {
                 NCustomRunModifiersList? modifiersList = _customRunScreen.GetNode<NCustomRunModifiersList>("RightContainer/ModifiersList");
                 Godot.Collections.Array<Node>? modifierTickboxes = modifiersList.GetNode<VBoxContainer>("ScrollContainer/Mask/Content").GetChildren();
-                UntickAllModifiers(modifierTickboxes);
-                Rng rng = Rng.Chaotic;
                 // TODO: get seed from seed box, or fill seed box
-                while (modifiersList.GetModifiersTickedOn().Count < 3)
-                {
-                    TickOnRandomModifier(rng, modifierTickboxes);
-                }
+                TickOnRandomModifiers(modifierTickboxes);
             };
             _customRunScreen.AddChildSafely(randomizeButton);
         }
