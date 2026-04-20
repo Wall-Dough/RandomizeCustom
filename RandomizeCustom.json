@@ -2,7 +2,7 @@
   "id": "RandomizeCustom",
   "name": "RandomizeCustom",
   "author": "WallyScreenshots",
-  "description": "Slay the Spire 2 mod created from a template for use with BaseLib",
+  "description": "Adds a button to the Custom Run screen to randomize the Custom run.",
   "version": "v0.0.1",
   "has_pck": false,
   "has_dll": true,
