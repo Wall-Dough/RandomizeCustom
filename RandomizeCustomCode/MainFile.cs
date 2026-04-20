@@ -40,15 +40,16 @@ public partial class MainFile : Node
     public static class RandomizeCustomPatch
     {
         private static NCustomRunScreen? _customRunScreen;
-        private static int _numGoodModifiers = 2;
-        private static int _numBadModifiers = 1;
+        private static SpinBox? _goodSpinBox;
+        private static SpinBox? _badSpinBox;
 
         private static List<ModifierModel> RollModifiers()
         {
             Rng rng = Rng.Chaotic;
             List<ModifierModel> modifierModelList = new List<ModifierModel>();
             List<ModifierModel> items = ModelDb.GoodModifiers.ToList().StableShuffle(rng);
-            for (int index = 0; index < _numGoodModifiers; ++index)
+            double numGoodModifiers = _goodSpinBox.Value;
+            for (int index = 0; index < numGoodModifiers; ++index)
             {
                 ModifierModel canonicalModifier = rng.NextItem(items);
                 ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() :
@@ -67,7 +68,8 @@ public partial class MainFile : Node
                 }
             }
             items = ModelDb.BadModifiers.ToList().StableShuffle(rng);
-            for (int index = 0; index < _numBadModifiers; ++index)
+            double numBadModifiers = _badSpinBox.Value;
+            for (int index = 0; index < numBadModifiers; ++index)
             {
                 ModifierModel canonicalModifier = rng.NextItem(items);
                 ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() :
@@ -105,6 +107,15 @@ public partial class MainFile : Node
         private static void AfterReady(NCustomRunScreen __instance)
         {
             _customRunScreen = __instance;
+            HBoxContainer container = new HBoxContainer();
+            _goodSpinBox = new SpinBox();
+            _goodSpinBox.MinValue = 0;
+            _goodSpinBox.MaxValue = ModelDb.GoodModifiers.Count;
+            _goodSpinBox.Value = 2;
+            _badSpinBox = new SpinBox();
+            _badSpinBox.MinValue = 0;
+            _badSpinBox.MaxValue = ModelDb.BadModifiers.Count;
+            _badSpinBox.Value = 1;
             Button randomizeButton = new Button();
             randomizeButton.Text = "Randomize";
             randomizeButton.Pressed += () =>
@@ -114,7 +125,10 @@ public partial class MainFile : Node
                 // TODO: get seed from seed box, or fill seed box
                 TickOnRandomModifiers(modifierTickboxes);
             };
-            _customRunScreen.AddChildSafely(randomizeButton);
+            container.AddChild(_goodSpinBox);
+            container.AddChild(_badSpinBox);
+            container.AddChild(randomizeButton);
+            _customRunScreen.AddChildSafely(container);
         }
     }
 }
