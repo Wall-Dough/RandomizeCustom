@@ -1,7 +1,5 @@
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.addons.mega_text;
-using MegaCrit.Sts2.Core.Entities.Multiplayer;
 using MegaCrit.Sts2.Core.Extensions;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Modding;
@@ -42,30 +40,41 @@ public partial class MainFile : Node
     public static class RandomizeCustomPatch
     {
         private static NCustomRunScreen? _customRunScreen;
+        private static int _numGoodModifiers = 2;
+        private static int _numBadModifiers = 1;
 
         private static List<ModifierModel> RollModifiers()
         {
             Rng rng = Rng.Chaotic;
             List<ModifierModel> modifierModelList = new List<ModifierModel>();
-            List<ModifierModel> items = ModelDb.GoodModifiers.ToList<ModifierModel>().StableShuffle<ModifierModel>(rng);
-            for (int index = 0; index < 2; ++index)
+            List<ModifierModel> items = ModelDb.GoodModifiers.ToList().StableShuffle(rng);
+            for (int index = 0; index < _numGoodModifiers; ++index)
             {
-                ModifierModel canonicalModifier = rng.NextItem<ModifierModel>((IEnumerable<ModifierModel>) items);
-                ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() : throw new InvalidOperationException("There were not enough good modifiers to fill the daily!");
+                ModifierModel canonicalModifier = rng.NextItem(items);
+                ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() :
+                    throw new InvalidOperationException("There were not enough good modifiers to fill the random run!");
                 if (modifierModel1 is CharacterCards characterCards)
                 {
-                    characterCards.CharacterModel = rng.NextItem<CharacterModel>(ModelDb.AllCharacters).Id;
+                    characterCards.CharacterModel = rng.NextItem(ModelDb.AllCharacters).Id;
                 }
                 modifierModelList.Add(modifierModel1);
                 items.Remove(canonicalModifier);
-                IReadOnlySet<ModifierModel> readOnlySet = ModelDb.MutuallyExclusiveModifiers.FirstOrDefault<IReadOnlySet<ModifierModel>>((Func<IReadOnlySet<ModifierModel>, bool>) (s => s.Contains(canonicalModifier)));
+                IReadOnlySet<ModifierModel> readOnlySet = ModelDb.MutuallyExclusiveModifiers.FirstOrDefault(s => s.Contains(canonicalModifier));
                 if (readOnlySet != null)
                 {
-                    foreach (ModifierModel modifierModel2 in (IEnumerable<ModifierModel>) readOnlySet)
+                    foreach (ModifierModel modifierModel2 in readOnlySet)
                         items.Remove(modifierModel2);
                 }
             }
-            modifierModelList.Add(rng.NextItem<ModifierModel>((IEnumerable<ModifierModel>) ModelDb.BadModifiers).ToMutable());
+            items = ModelDb.BadModifiers.ToList().StableShuffle(rng);
+            for (int index = 0; index < _numBadModifiers; ++index)
+            {
+                ModifierModel canonicalModifier = rng.NextItem(items);
+                ModifierModel modifierModel1 = canonicalModifier != null ? canonicalModifier.ToMutable() :
+                    throw new InvalidOperationException("There were not enough bad modifiers to fill the random run!");
+                modifierModelList.Add(modifierModel1);
+                items.Remove(canonicalModifier);
+            }
             return modifierModelList;
         }
 
